@@ -11,10 +11,31 @@ export function simplifyDebts(balances: Balances): Settlement[] {
 
   const settlements: Settlement[] = [];
 
-  for (const [debtorId, debtAmount] of debts.entries()) {
-    for (const [creditorId, creditAmount] of credits.entries()) {
-      const amount = Math.min(debtAmount, creditAmount);
-      settlements.push({ from: debtorId, to: creditorId, amount });
+  const debtorList = [...debts.entries()];
+  const creditorList = [...credits.entries()];
+
+  let debtorIndex = 0;
+  let creditorIndex = 0;
+  let remainingDebt = debtorList.length > 0 ? debtorList[0][1] : 0;
+  let remainingCredit = creditorList.length > 0 ? creditorList[0][1] : 0;
+
+  while (debtorIndex < debtorList.length && creditorIndex < creditorList.length) {
+    const debtorId = debtorList[debtorIndex][0];
+    const creditorId = creditorList[creditorIndex][0];
+    const amount = Math.min(remainingDebt, remainingCredit);
+
+    settlements.push({ from: debtorId, to: creditorId, amount });
+
+    remainingDebt -= amount;
+    remainingCredit -= amount;
+
+    if (remainingDebt === 0) {
+      debtorIndex++;
+      remainingDebt = debtorIndex < debtorList.length ? debtorList[debtorIndex][1] : 0;
+    }
+    if (remainingCredit === 0) {
+      creditorIndex++;
+      remainingCredit = creditorIndex < creditorList.length ? creditorList[creditorIndex][1] : 0;
     }
   }
 
