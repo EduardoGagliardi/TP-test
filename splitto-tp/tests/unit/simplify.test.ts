@@ -22,4 +22,22 @@ describe('simplifyDebts', () => {
     expect(result).toContainEqual({ from: 'b', to: 'a', amount: 20 });
     expect(result).toContainEqual({ from: 'c', to: 'a', amount: 10 });
   });
+
+  it('handles multiple creditors and debtors with minimum settlement count', () => {
+    // a: +30, b: -20, c: -10, d: 0
+    // Minimum: 2 settlements — b→a:20 and c→a:10
+    const result = simplifyDebts({ a: 30, b: -20, c: -10, d: 0 });
+    expect(result).toHaveLength(2);
+    expect(result).toContainEqual({ from: 'b', to: 'a', amount: 20 });
+    expect(result).toContainEqual({ from: 'c', to: 'a', amount: 10 });
+  });
+
+  it('resolves cross-debts between two creditors and two debtors', () => {
+    // a: +10, b: +5, c: -10, d: -5
+    const result = simplifyDebts({ a: 10, b: 5, c: -10, d: -5 });
+    expect(result).toHaveLength(2);
+    const total = result.reduce((sum, s) => sum + s.amount, 0);
+    expect(total).toBeCloseTo(15, 2);
+    result.forEach(s => expect(s.amount).toBeGreaterThan(0));
+  });
 });
