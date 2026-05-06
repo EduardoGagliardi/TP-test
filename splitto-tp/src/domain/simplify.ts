@@ -16,7 +16,7 @@ export function simplifyDebts(balances: Balances): Settlement[] {
     const creditorId = creditors[creditorIndex][0];
     const amount = Math.min(remainingDebt, remainingCredit);
 
-    settlements.push({ from: debtorId, to: creditorId, amount });
+    settlements.push({ from: debtorId, to: creditorId, amount: roundToCents(amount) });
 
     remainingDebt -= amount;
     remainingCredit -= amount;
@@ -43,4 +43,8 @@ function extractDebtors(balances: Balances): [string, number][] {
 function extractCreditors(balances: Balances): [string, number][] {
   return Object.entries(balances)
     .filter(([, balance]) => balance > 0);
+}
+
+function roundToCents(value: number): number {
+  return Math.round(value * 100) / 100;
 }
