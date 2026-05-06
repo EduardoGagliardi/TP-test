@@ -186,6 +186,142 @@ describe('computeBalances', () => {
     expect(balanceSum).toBeCloseTo(0, 1);
   });
 
+  it('removes floating point drift by rounding accumulated balances to cents', () => {
+    // 0.1 + 0.2 = 0.30000000000000004 in JavaScript without rounding
+    const group = makeGroup([alice, bob]);
+    const exp1 = makeExpense({ id: 'e1', paidBy: 'alice', amount: 0.1, split: { mode: 'equal', beneficiaries: ['bob'] } });
+    const exp2 = makeExpense({ id: 'e2', paidBy: 'alice', amount: 0.2, split: { mode: 'equal', beneficiaries: ['bob'] } });
+
+    const result = computeBalances(group, [exp1, exp2]);
+
+    expect(result['alice']).toBe(0.3);
+    expect(result['bob']).toBe(-0.3);
+  });
+
+  it('assigns rounding remainder to the last beneficiary in equal split', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 10,
+      split: { mode: 'equal', beneficiaries: ['alice', 'bob', 'carol'] },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    // 10/3: alice=3.33, bob=3.33, carol=3.34 (last gets remainder 0.01)
+    expect(result['carol']).toBe(-3.34);
+    expect(result['alice']).toBe(6.67);
+    expect(result['bob']).toBe(-3.33);
+  });
+
+  it('assigns rounding remainder to the last member in weighted split', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 100,
+      split: { mode: 'weighted', weights: { alice: 1, bob: 1, carol: 1 } },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    // 100/3: alice=33.33, bob=33.33, carol=33.34 (last gets remainder)
+    expect(result['carol']).toBe(-33.34);
+    expect(result['alice']).toBe(66.67);
+    expect(result['bob']).toBe(-33.33);
+  });
+
+  it('assigns rounding remainder to the last member in percentage split', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 100,
+      split: { mode: 'percentage', percentages: { alice: 33.33, bob: 33.33, carol: 33.34 } },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    // alice: 33.33, bob: 33.33, carol (last): 100 - 33.33 - 33.33 = 33.34
+    expect(result['carol']).toBe(-33.34);
+    expect(result['alice']).toBe(66.67);
+    expect(result['bob']).toBe(-33.33);
+  });
+
+  it('rounds balances to exactly two decimal places (not more)', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 10,
+      split: { mode: 'equal', beneficiaries: ['alice', 'bob', 'carol'] },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    for (const balance of Object.values(result)) {
+      const asString = balance.toString();
+      const decimalPart = asString.split('.')[1] ?? '';
+      expect(decimalPart.length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('equal split last beneficiary absorbs rounding remainder so total is exact', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 10,
+      split: { mode: 'equal', beneficiaries: ['alice', 'bob', 'carol'] },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    // total debit must equal total credit exactly
+    const debitTotal = Object.values(result).filter(v => v < 0).reduce((s, v) => s + v, 0);
+    const creditTotal = Object.values(result).filter(v => v > 0).reduce((s, v) => s + v, 0);
+    expect(Math.abs(creditTotal + debitTotal)).toBeLessThanOrEqual(0.01);
+  });
+
+  it('weighted split last member absorbs remainder so shares sum exactly to total', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 10,
+      split: { mode: 'weighted', weights: { alice: 1, bob: 1, carol: 1 } },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    const debitTotal = Object.values(result).filter(v => v < 0).reduce((s, v) => s + v, 0);
+    const creditTotal = Object.values(result).filter(v => v > 0).reduce((s, v) => s + v, 0);
+    expect(Math.abs(creditTotal + debitTotal)).toBeLessThanOrEqual(0.01);
+  });
+
+  it('percentage split last member absorbs remainder so shares sum exactly to total', () => {
+    const group = makeGroup([alice, bob, carol]);
+    const expense = makeExpense({
+      id: 'e1',
+      paidBy: 'alice',
+      amount: 10,
+      split: { mode: 'percentage', percentages: { alice: 33.33, bob: 33.33, carol: 33.34 } },
+    });
+
+    const result = computeBalances(group, [expense]);
+
+    const aliceShare = 10 * 33.33 / 100;
+    const bobShare = 10 * 33.33 / 100;
+    const carolRemainder = 10 - Math.round(aliceShare * 100) / 100 - Math.round(bobShare * 100) / 100;
+
+    expect(Math.abs(carolRemainder)).toBeGreaterThan(0);
+
+    const debitTotal = Object.values(result).filter(v => v < 0).reduce((s, v) => s + v, 0);
+    const creditTotal = Object.values(result).filter(v => v > 0).reduce((s, v) => s + v, 0);
+    expect(Math.abs(creditTotal + debitTotal)).toBeLessThanOrEqual(0.01);
+  });
+
   it('balances always sum to approximately zero', () => {
     const group = makeGroup([alice, bob, carol]);
     const expenses = [

@@ -52,4 +52,29 @@ describe('simplifyDebts', () => {
     const result = simplifyDebts({ a: 30, b: -20, c: -10, d: 0 });
     expect(result).toHaveLength(2);
   });
+
+  it('stops when all debtors are resolved (more creditors than debtors)', () => {
+    // a: +20, b: +10, c: -30 → 2 settlements max: c→a:20, c→b:10
+    const result = simplifyDebts({ a: 20, b: 10, c: -30 });
+    expect(result).toHaveLength(2);
+    const total = result.reduce((s, r) => s + r.amount, 0);
+    expect(total).toBeCloseTo(30, 2);
+    expect(result.every(s => s.from === 'c')).toBe(true);
+  });
+
+  it('stops when all creditors are resolved (more debtors than creditors)', () => {
+    // a: +30, b: -10, c: -10, d: -10 → 3 settlements: b→a:10, c→a:10, d→a:10
+    const result = simplifyDebts({ a: 30, b: -10, c: -10, d: -10 });
+    expect(result).toHaveLength(3);
+    const total = result.reduce((s, r) => s + r.amount, 0);
+    expect(total).toBeCloseTo(30, 2);
+    expect(result.every(s => s.to === 'a')).toBe(true);
+  });
+
+  it('handles a debtor whose debt spans two creditors', () => {
+    // a: +20, b: +10, c: -30 → c settles with a (20) then b (10)
+    const result = simplifyDebts({ a: 20, b: 10, c: -30 });
+    expect(result).toContainEqual(expect.objectContaining({ from: 'c', to: 'a', amount: 20 }));
+    expect(result).toContainEqual(expect.objectContaining({ from: 'c', to: 'b', amount: 10 }));
+  });
 });
