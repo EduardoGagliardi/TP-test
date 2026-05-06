@@ -5,4 +5,9 @@ describe('simplifyDebts', () => {
   it('returns no settlements for empty balances', () => {
     expect(simplifyDebts({})).toEqual([]);
   });
+
+  it('produces one settlement for two members', () => {
+    const result = simplifyDebts({ a: 10, b: -10 });
+    expect(result).toEqual([{ from: 'b', to: 'a', amount: 10 }]);
+  });
 });
