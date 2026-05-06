@@ -27,7 +27,8 @@ export function createApp(pool: Pool) {
   app.post('/api/groups', async (req, res) => {
     const { id, name, currency, members } = req.body;
     if (!id || !name || !currency || !Array.isArray(members)) {
-      return res.status(400).json({ error: 'Invalid input' });
+      res.status(400).json({ error: 'Invalid input' });
+      return;
     }
     try {
       await pool.query(
@@ -57,7 +58,8 @@ export function createApp(pool: Pool) {
       [req.params.id],
     );
     if (groupResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Group not found' });
+      res.status(404).json({ error: 'Group not found' });
+      return;
     }
     const group = groupResult.rows[0];
     const membersResult = await pool.query(
@@ -94,7 +96,8 @@ export function createApp(pool: Pool) {
       [req.params.id],
     );
     if (groupResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Group not found' });
+      res.status(404).json({ error: 'Group not found' });
+      return;
     }
     const groupRow = groupResult.rows[0];
     const membersResult = await pool.query(
