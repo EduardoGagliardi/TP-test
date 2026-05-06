@@ -1,27 +1,19 @@
 import type { Balances, Settlement } from './types';
 
 export function simplifyDebts(balances: Balances): Settlement[] {
-  const credits = new Map<string, number>();
-  const debts = new Map<string, number>();
-
-  for (const [memberId, balance] of Object.entries(balances)) {
-    if (balance > 0) credits.set(memberId, balance);
-    else if (balance < 0) debts.set(memberId, -balance);
-  }
+  const debtors = extractDebtors(balances);
+  const creditors = extractCreditors(balances);
 
   const settlements: Settlement[] = [];
 
-  const debtorList = [...debts.entries()];
-  const creditorList = [...credits.entries()];
-
   let debtorIndex = 0;
   let creditorIndex = 0;
-  let remainingDebt = debtorList.length > 0 ? debtorList[0][1] : 0;
-  let remainingCredit = creditorList.length > 0 ? creditorList[0][1] : 0;
+  let remainingDebt = debtors.length > 0 ? debtors[0][1] : 0;
+  let remainingCredit = creditors.length > 0 ? creditors[0][1] : 0;
 
-  while (debtorIndex < debtorList.length && creditorIndex < creditorList.length) {
-    const debtorId = debtorList[debtorIndex][0];
-    const creditorId = creditorList[creditorIndex][0];
+  while (debtorIndex < debtors.length && creditorIndex < creditors.length) {
+    const debtorId = debtors[debtorIndex][0];
+    const creditorId = creditors[creditorIndex][0];
     const amount = Math.min(remainingDebt, remainingCredit);
 
     settlements.push({ from: debtorId, to: creditorId, amount });
@@ -31,13 +23,24 @@ export function simplifyDebts(balances: Balances): Settlement[] {
 
     if (remainingDebt === 0) {
       debtorIndex++;
-      remainingDebt = debtorIndex < debtorList.length ? debtorList[debtorIndex][1] : 0;
+      remainingDebt = debtorIndex < debtors.length ? debtors[debtorIndex][1] : 0;
     }
     if (remainingCredit === 0) {
       creditorIndex++;
-      remainingCredit = creditorIndex < creditorList.length ? creditorList[creditorIndex][1] : 0;
+      remainingCredit = creditorIndex < creditors.length ? creditors[creditorIndex][1] : 0;
     }
   }
 
   return settlements;
+}
+
+function extractDebtors(balances: Balances): [string, number][] {
+  return Object.entries(balances)
+    .filter(([, balance]) => balance < 0)
+    .map(([id, balance]) => [id, -balance]);
+}
+
+function extractCreditors(balances: Balances): [string, number][] {
+  return Object.entries(balances)
+    .filter(([, balance]) => balance > 0);
 }
