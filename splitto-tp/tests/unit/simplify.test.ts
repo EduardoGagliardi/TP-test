@@ -40,4 +40,16 @@ describe('simplifyDebts', () => {
     expect(total).toBeCloseTo(15, 2);
     result.forEach(s => expect(s.amount).toBeGreaterThan(0));
   });
+
+  it('produces amounts rounded to two decimal places', () => {
+    const result = simplifyDebts({ a: 10.005, b: -10.005 });
+    expect(result).toHaveLength(1);
+    expect(result[0].amount).toBe(Math.round(10.005 * 100) / 100);
+  });
+
+  it('produces the minimum number of settlements for a complex case', () => {
+    // 4 people, a gets +30, b owes -20, c owes -10
+    const result = simplifyDebts({ a: 30, b: -20, c: -10, d: 0 });
+    expect(result).toHaveLength(2);
+  });
 });
